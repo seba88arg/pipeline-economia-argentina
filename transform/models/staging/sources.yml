@@ -1,0 +1,10 @@
+version: 2
+sources:
+  - name: raw
+    schema: raw
+    description: Datos tal como llegan de las APIs, recargados en cada corrida.
+    tables:
+      - name: series_datos_gob
+        description: Series de la API de Series de Tiempo de datos.gob.ar (IPC, salarios, dólar mayorista).
+      - name: reservas_bcra
+        description: Reservas internacionales del BCRA, en millones de dólares.

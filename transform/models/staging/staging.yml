@@ -1,0 +1,26 @@
+version: 2
+models:
+  - name: stg_series
+    description: Series unificadas, una fila por serie y fecha.
+    columns:
+      - name: serie
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['ipc', 'salarios', 'dolar_mayorista', 'reservas']
+      - name: fecha
+        data_tests: [not_null]
+      - name: valor
+        data_tests:
+          - not_null
+          - rango:
+              arguments: {min: 0}
+    data_tests:
+      - unique_combination:
+          arguments: {columnas: ['serie', 'fecha']}
+  - name: stg_mensual
+    description: Series llevadas a frecuencia mensual.
+    data_tests:
+      - unique_combination:
+          arguments: {columnas: ['serie', 'mes']}

@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Economía argentina · tablero automático</title>
+<meta name="description" content="Inflación, salario real, dólar y reservas con datos oficiales del INDEC y el BCRA, actualizado todos los días por un pipeline automático.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#f6f7f9;--panel:#ffffff;--fg:#14202b;--muted:#5b6b7a;--line:#dfe4ea;
+  --celeste:#2f7fc1;--celeste-suave:#d9e9f6;--sol:#d98a00;--ok:#1d8a52;--mal:#c23b30;
+  --sombra:0 1px 2px rgba(20,32,43,.06),0 4px 14px rgba(20,32,43,.05);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0f161d;--panel:#16202a;--fg:#e6edf3;--muted:#93a4b4;--line:#263442;
+  --celeste:#6db3ec;--celeste-suave:#1c3247;--sol:#f2b43c;--ok:#4cc488;--mal:#ef6b5f;
+  --sombra:none;color-scheme:dark;}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 "IBM Plex Sans",system-ui,sans-serif}
+.envoltura{max-width:1180px;margin:0 auto;padding:28px max(18px,env(safe-area-inset-left)) 48px}
+.num{font-family:"IBM Plex Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+header{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:flex-end;justify-content:space-between;padding-bottom:22px;border-bottom:1px solid var(--line)}
+.franja{display:flex;gap:6px;margin-bottom:12px}
+.franja i{display:block;width:26px;height:5px;border-radius:3px;background:var(--celeste)}
+.franja i:nth-child(2){background:var(--sol)}.franja i:nth-child(3){background:var(--celeste)}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.12;margin:0 0 8px;letter-spacing:-.015em;text-wrap:balance}
+.bajada{margin:0;color:var(--muted);max-width:60ch}
+.estado{display:inline-flex;align-items:center;gap:10px;padding:10px 14px;border:1px solid var(--line);border-radius:999px;background:var(--panel);font-size:13.5px;box-shadow:var(--sombra)}
+.punto{width:10px;height:10px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 20%,transparent)}
+.estado.mal .punto{background:var(--mal);box-shadow:0 0 0 4px color-mix(in srgb,var(--mal) 20%,transparent)}
+.tarjetas{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:26px 0}
+.tarjeta{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;box-shadow:var(--sombra)}
+.tarjeta .etq{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600}
+.tarjeta .valor{font-size:30px;font-weight:500;margin:6px 0 2px;letter-spacing:-.02em}
+.tarjeta .nota{font-size:13px;color:var(--muted)}
+.sube{color:var(--mal)}.baja{color:var(--ok)}
+.barra-rango{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:8px 0 14px}
+.barra-rango h2{margin:0}
+h2{font-size:19px;margin:34px 0 12px;letter-spacing:-.01em}
+.botones{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--panel)}
+.botones button{font:inherit;font-size:13px;border:0;background:none;color:var(--muted);padding:7px 12px;cursor:pointer}
+.botones button[aria-pressed=true]{background:var(--celeste-suave);color:var(--fg);font-weight:600}
+.graficos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:14px}
+.grafico{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 16px 10px;box-shadow:var(--sombra);min-width:0}
+.grafico h3{font-size:15px;margin:0 0 2px}
+.grafico p{margin:0 0 10px;font-size:13px;color:var(--muted)}
+.lienzo{position:relative;height:260px}
+.flujo{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;counter-reset:paso}
+.paso{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;position:relative}
+.paso::before{counter-increment:paso;content:counter(paso);position:absolute;top:12px;right:14px;font:500 12px "IBM Plex Mono",monospace;color:var(--muted)}
+.paso b{display:block;font-size:14px;margin-bottom:4px}
+.paso span{font-size:13px;color:var(--muted)}
+.paso code{font:12.5px "IBM Plex Mono",monospace;background:var(--celeste-suave);padding:1px 5px;border-radius:4px;color:var(--fg)}
+.tabla{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+tr:last-child td{border-bottom:0}
+.chip{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok);font-weight:600}
+.chip.viejo{background:color-mix(in srgb,var(--sol) 18%,transparent);color:var(--sol)}
+footer{margin-top:38px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:13.5px;display:flex;flex-wrap:wrap;gap:10px 24px;justify-content:space-between}
+a{color:var(--celeste)}
+</style>
+</head>
+<body>
+<div class="envoltura">
+  <header>
+    <div>
+      <div class="franja" aria-hidden="true"><i></i><i></i><i></i></div>
+      <h1>Economía argentina, actualizada sola</h1>
+      <p class="bajada">Inflación, salario real, dólar y reservas con datos oficiales del INDEC y el BCRA. Un pipeline automático descarga, transforma y verifica los datos todos los días, y reconstruye este tablero.</p>
+    </div>
+    <div class="estado" id="estado"><span class="punto"></span><span id="estado-txt"></span></div>
+  </header>
+
+  <section class="tarjetas" id="tarjetas" aria-label="Últimos datos"></section>
+
+  <div class="barra-rango">
+    <h2>Evolución</h2>
+    <div class="botones" role="group" aria-label="Período">
+      <button data-anios="0" aria-pressed="true">Desde 2017</button>
+      <button data-anios="5" aria-pressed="false">5 años</button>
+      <button data-anios="2" aria-pressed="false">2 años</button>
+    </div>
+  </div>
+  <div class="graficos">
+    <div class="grafico"><h3>Inflación</h3><p>Variación mensual del IPC (barras) e interanual (línea), en %.</p><div class="lienzo"><canvas id="g-inflacion"></canvas></div></div>
+    <div class="grafico"><h3>Salario real</h3><p>Poder de compra del índice de salarios deflactado por IPC. Enero 2017 = 100.</p><div class="lienzo"><canvas id="g-salario"></canvas></div></div>
+    <div class="grafico"><h3>Dólar mayorista</h3><p>Promedio mensual en pesos, nominal y a precios del último IPC publicado.</p><div class="lienzo"><canvas id="g-dolar"></canvas></div></div>
+    <div class="grafico"><h3>Reservas del BCRA</h3><p>Stock a fin de mes, en millones de dólares.</p><div class="lienzo"><canvas id="g-reservas"></canvas></div></div>
+  </div>
+
+  <h2>Cómo se arma</h2>
+  <div class="flujo">
+    <div class="paso"><b>Extracción</b><span>Python consulta las APIs de <code>datos.gob.ar</code> y del BCRA, con reintentos.</span></div>
+    <div class="paso"><b>Carga</b><span>Los datos crudos se guardan en <code>DuckDB</code>, esquema <code>raw</code>.</span></div>
+    <div class="paso"><b>Transformación</b><span>Modelos SQL en <code>dbt</code>: series mensuales, inflación, salario y dólar reales.</span></div>
+    <div class="paso"><b>Tests</b><span id="paso-tests">dbt verifica duplicados, rangos, huecos y frescura de cada fuente.</span></div>
+    <div class="paso"><b>Publicación</b><span><code>GitHub Actions</code> corre todo cada día y publica este tablero solo si los tests pasan.</span></div>
+  </div>
+
+  <h2>Estado de las fuentes</h2>
+  <div class="tabla"><table>
+    <thead><tr><th>Serie</th><th>Último dato</th><th>Valor</th><th>Registros</th><th>Antigüedad</th></tr></thead>
+    <tbody id="fuentes"></tbody>
+  </table></div>
+
+  <footer>
+    <span>Fuentes: INDEC (IPC, índice de salarios) y BCRA (Com. A3500, reservas), vía <a href="https://datos.gob.ar" target="_blank" rel="noopener">datos.gob.ar</a> y la API del BCRA.</span>
+    <span><a id="csv" href="datos/indicadores_mensuales.csv">Descargar los datos (CSV)</a> · <a id="repo" target="_blank" rel="noopener">Código en GitHub</a> · Hecho por Sebastián López</span>
+  </footer>
+</div>
+<script>
+const D = /*__DATOS__*/null;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const fmt = (v, d = 1) => v == null ? '—' : v.toLocaleString('es-AR', {minimumFractionDigits: d, maximumFractionDigits: d});
+const mesTxt = iso => { const [a, m] = iso.split('-'); return ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][+m - 1] + ' ' + a; };
+const diaTxt = iso => iso.split('-').reverse().join('/');
+const ultimo = campo => [...D.mensual].reverse().find(r => r[campo] != null);
+
+// Estado del pipeline
+const t = D.tests, ok = t.total > 0 && t.fallaron.length === 0;
+document.getElementById('estado').classList.toggle('mal', !ok);
+document.getElementById('estado-txt').innerHTML = `${ok ? 'Pipeline OK' : 'Revisar pipeline'} · <span class="num">${t.pasaron}/${t.total}</span> tests · ${D.actualizado}`;
+document.getElementById('paso-tests').textContent = `${t.total} tests de dbt verifican duplicados, rangos, huecos y frescura de cada fuente.`;
+document.getElementById('repo').href = `https://github.com/${D.repo}`;
+
+// Tarjetas
+const u = Object.fromEntries(D.ultimos.map(x => [x.serie, x]));
+const im = ultimo('inflacion_mensual'), ia = ultimo('inflacion_interanual'), sr = ultimo('salario_real_variacion_interanual');
+const tarjetas = [
+  ['Inflación mensual', fmt(im.inflacion_mensual) + ' %', mesTxt(im.mes)],
+  ['Inflación interanual', fmt(ia.inflacion_interanual) + ' %', mesTxt(ia.mes)],
+  ['Salario real', (sr.salario_real_variacion_interanual > 0 ? '+' : '') + fmt(sr.salario_real_variacion_interanual) + ' %', 'interanual · ' + mesTxt(sr.mes), sr.salario_real_variacion_interanual >= 0 ? 'baja' : 'sube'],
+  ['Dólar mayorista', '$ ' + fmt(u.dolar_mayorista?.ultimo_valor, 2), diaTxt(u.dolar_mayorista?.ultima_fecha || '')],
+  ['Reservas BCRA', 'US$ ' + fmt(u.reservas?.ultimo_valor / 1000, 1) + ' mil M', diaTxt(u.reservas?.ultima_fecha || '')],
+];
+document.getElementById('tarjetas').innerHTML = tarjetas.map(([e, v, n, c]) =>
+  `<div class="tarjeta"><div class="etq">${e}</div><div class="valor num ${c || ''}">${v}</div><div class="nota">${n}</div></div>`).join('');
+
+// Fuentes
+document.getElementById('fuentes').innerHTML = D.ultimos.map(x => {
+  const viejo = x.dias_desde_ultimo_dato > (x.serie === 'dolar_mayorista' || x.serie === 'reservas' ? 7 : 75);
+  return `<tr><td>${x.nombre}</td><td class="num">${diaTxt(x.ultima_fecha)}</td><td class="num">${fmt(x.ultimo_valor, 2)}</td><td class="num">${x.observaciones.toLocaleString('es-AR')}</td><td><span class="chip ${viejo ? 'viejo' : ''}">${x.dias_desde_ultimo_dato} días</span></td></tr>`;
+}).join('');
+
+// Gráficos
+Chart.defaults.font.family = '"IBM Plex Sans", system-ui, sans-serif';
+Chart.defaults.color = css('--muted');
+Chart.defaults.borderColor = css('--line');
+const base = (extra = {}) => ({
+  responsive: true, maintainAspectRatio: false, interaction: {mode: 'index', intersect: false},
+  plugins: {legend: {display: extra.leyenda ?? false, labels: {boxWidth: 12}}, tooltip: {callbacks: {title: i => mesTxt(i[0].label)}}},
+  scales: {x: {ticks: {callback(v) { return mesTxt(this.getLabelForValue(v)); }, maxTicksLimit: 7, maxRotation: 0}, grid: {display: false}}, ...(extra.scales || {})},
+});
+const graficos = [];
+function dibujar(anios) {
+  graficos.forEach(g => g.destroy()); graficos.length = 0;
+  let filas = D.mensual;
+  if (anios) { const corte = new Date(); corte.setFullYear(corte.getFullYear() - anios); filas = filas.filter(r => new Date(r.mes) >= corte); }
+  const mes = filas.map(r => r.mes), col = k => filas.map(r => r[k]);
+  const c = css('--celeste'), s = css('--sol');
+  graficos.push(new Chart('g-inflacion', {data: {labels: mes, datasets: [
+    {type: 'bar', label: 'Mensual', data: col('inflacion_mensual'), backgroundColor: c, yAxisID: 'y', borderRadius: 2},
+    {type: 'line', label: 'Interanual', data: col('inflacion_interanual'), borderColor: s, pointRadius: 0, borderWidth: 2, yAxisID: 'y2'}]},
+    options: base({leyenda: true, scales: {y: {title: {display: true, text: 'mensual %'}}, y2: {position: 'right', grid: {display: false}, title: {display: true, text: 'interanual %'}}}})}));
+  graficos.push(new Chart('g-salario', {type: 'line', data: {labels: mes, datasets: [
+    {label: 'Salario real', data: col('salario_real'), borderColor: c, backgroundColor: css('--celeste-suave'), fill: true, pointRadius: 0, borderWidth: 2}]}, options: base()}));
+  graficos.push(new Chart('g-dolar', {type: 'line', data: {labels: mes, datasets: [
+    {label: 'Nominal', data: col('dolar_mayorista'), borderColor: c, pointRadius: 0, borderWidth: 2},
+    {label: 'A precios de hoy', data: col('dolar_mayorista_real'), borderColor: s, pointRadius: 0, borderWidth: 2}]}, options: base({leyenda: true})}));
+  graficos.push(new Chart('g-reservas', {type: 'line', data: {labels: mes, datasets: [
+    {label: 'Reservas', data: col('reservas_musd'), borderColor: c, backgroundColor: css('--celeste-suave'), fill: true, pointRadius: 0, borderWidth: 2}]}, options: base()}));
+}
+document.querySelectorAll('.botones button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.botones button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  dibujar(+b.dataset.anios);
+}));
+dibujar(0);
+</script>
+</body>
+</html>

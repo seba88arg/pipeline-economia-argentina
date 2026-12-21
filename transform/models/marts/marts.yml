@@ -1,0 +1,34 @@
+version: 2
+models:
+  - name: fct_indicadores_mensuales
+    description: Indicadores mensuales listos para el tablero. Los valores reales están a precios del último IPC publicado.
+    columns:
+      - name: mes
+        data_tests: [unique, not_null]
+      - name: inflacion_mensual
+        description: Variación del IPC respecto del mes anterior, en %.
+        data_tests:
+          - rango:
+              arguments: {min: -5, max: 40}
+      - name: inflacion_interanual
+        data_tests:
+          - rango:
+              arguments: {min: -10, max: 400}
+      - name: salario_real
+        description: Poder de compra del salario, base primer mes de la serie = 100.
+        data_tests:
+          - rango:
+              arguments: {min: 40, max: 160}
+      - name: dolar_mayorista
+        data_tests:
+          - rango:
+              arguments: {min: 1, max: 100000}
+  - name: fct_ultimos_datos
+    description: Última publicación de cada serie.
+    columns:
+      - name: serie
+        data_tests: [unique, not_null]
+      - name: ultima_fecha
+        data_tests:
+          - dato_reciente:
+              arguments: {max_dias: 150}

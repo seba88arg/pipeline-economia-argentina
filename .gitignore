@@ -1,0 +1,8 @@
+*.duckdb
+*.duckdb.wal
+transform/target/
+transform/logs/
+transform/dbt_packages/
+site/public/
+__pycache__/
+logs/

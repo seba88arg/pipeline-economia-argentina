@@ -1,0 +1,53 @@
+name: pipeline
+on:
+  schedule:
+    - cron: "23 12 * * *"   # todos los días a las 9:23 de Argentina
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pipeline
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DB_PATH: ${{ github.workspace }}/economia.duckdb
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: 1 · Extraer de las APIs y cargar en DuckDB
+        run: python extract/extraer.py
+      - name: 2 · Transformar y testear con dbt
+        working-directory: transform
+        run: dbt build --profiles-dir .
+      # Si algún test falla, los pasos siguientes no corren y queda publicado el tablero anterior
+      - name: 3 · Construir el tablero
+        run: python site/construir.py
+      - name: Resumen de la corrida
+        run: |
+          if [ -f site/public/estado.json ]; then
+            echo '### Estado del pipeline' >> $GITHUB_STEP_SUMMARY
+            python -c "import json;d=json.load(open('site/public/estado.json'));t=d['tests'];print(f\"Tests: {t['pasaron']}/{t['total']}\");[print(f\"- {u['nombre']}: último dato {u['ultima_fecha']}\") for u in d['ultimos']]" >> $GITHUB_STEP_SUMMARY
+          fi
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/public
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
