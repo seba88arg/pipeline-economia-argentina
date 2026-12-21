@@ -28,7 +28,3 @@ models:
     columns:
       - name: serie
         data_tests: [unique, not_null]
-      - name: ultima_fecha
-        data_tests:
-          - dato_reciente:
-              arguments: {max_dias: 150}

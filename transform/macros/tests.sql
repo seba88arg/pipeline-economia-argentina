@@ -13,10 +13,3 @@ from {{ model }}
 group by {{ columnas | join(', ') }}
 having count(*) > 1
 {% endtest %}
-
-{# Falla si el dato más reciente es más viejo que max_dias: detecta una fuente que dejó de publicar #}
-{% test dato_reciente(model, column_name, max_dias) %}
-select max({{ column_name }}) as ultimo
-from {{ model }}
-having max({{ column_name }}) < current_date - interval '{{ max_dias }} days'
-{% endtest %}

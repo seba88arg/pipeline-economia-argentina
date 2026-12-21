@@ -144,7 +144,7 @@ document.getElementById('tarjetas').innerHTML = tarjetas.map(([e, v, n, c]) =>
 
 // Fuentes
 document.getElementById('fuentes').innerHTML = D.ultimos.map(x => {
-  const viejo = x.dias_desde_ultimo_dato > (x.serie === 'dolar_mayorista' || x.serie === 'reservas' ? 7 : 75);
+  const viejo = x.dias_desde_ultimo_dato > ({dolar_mayorista: 10, reservas: 10, ipc: 100, salarios: 200}[x.serie] ?? 30);
   return `<tr><td>${x.nombre}</td><td class="num">${diaTxt(x.ultima_fecha)}</td><td class="num">${fmt(x.ultimo_valor, 2)}</td><td class="num">${x.observaciones.toLocaleString('es-AR')}</td><td><span class="chip ${viejo ? 'viejo' : ''}">${x.dias_desde_ultimo_dato} días</span></td></tr>`;
 }).join('');
 
