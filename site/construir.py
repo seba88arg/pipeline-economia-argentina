@@ -42,7 +42,7 @@ def main():
     con = duckdb.connect(DB, read_only=True)
     mensual = a_registros(con, "select * from main.fct_indicadores_mensuales order by mes")
     ultimos = a_registros(con, "select * from main.fct_ultimos_datos order by serie")
-    filas_raw = con.execute("select (select count(*) from raw.series_datos_gob) + (select count(*) from raw.reservas_bcra)").fetchone()[0]
+    filas_raw = con.execute("select (select count(*) from raw.series_datos_gob) + (select count(*) from raw.series_bcra)").fetchone()[0]
     SALIDA.mkdir(parents=True, exist_ok=True)
     (SALIDA / "datos").mkdir(exist_ok=True)
     con.execute(f"copy (select * from main.fct_indicadores_mensuales order by mes) to '{SALIDA / 'datos' / 'indicadores_mensuales.csv'}' (header)")

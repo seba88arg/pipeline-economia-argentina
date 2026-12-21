@@ -5,6 +5,6 @@ sources:
     description: Datos tal como llegan de las APIs, recargados en cada corrida.
     tables:
       - name: series_datos_gob
-        description: Series de la API de Series de Tiempo de datos.gob.ar (IPC, salarios, dólar mayorista).
-      - name: reservas_bcra
-        description: Reservas internacionales del BCRA, en millones de dólares.
+        description: Series mensuales de la API de Series de Tiempo de datos.gob.ar (IPC e índice de salarios del INDEC).
+      - name: series_bcra
+        description: Series diarias de la API del BCRA (dólar mayorista A3500 y reservas en millones de US$).

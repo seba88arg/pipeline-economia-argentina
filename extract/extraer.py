@@ -1,8 +1,8 @@
 """Descarga las series oficiales y las guarda en DuckDB (esquema raw).
 
 Fuentes:
-- API de Series de Tiempo de datos.gob.ar (INDEC, BCRA, Secretaría de Trabajo)
-- API de Estadísticas Monetarias del BCRA
+- API de Series de Tiempo de datos.gob.ar: IPC e índice de salarios (INDEC)
+- API de Estadísticas Monetarias del BCRA: dólar mayorista y reservas
 """
 from __future__ import annotations
 
@@ -23,9 +23,12 @@ DESDE = "2017-01-01"
 SERIES = {
     "148.3_INIVELNAL_DICI_M_26": "ipc",               # IPC nacional, nivel general (INDEC, base dic-2016)
     "149.1_TL_INDIIOS_OCTU_0_21": "salarios",         # Índice de salarios, total registrado y no registrado (INDEC)
-    "168.1_T_CAMBIOR_D_0_0_26": "dolar_mayorista",    # Tipo de cambio de referencia Com. A3500 (BCRA), diario
 }
-BCRA_RESERVAS = 1  # id de variable: reservas internacionales del BCRA (millones de USD)
+# id de variable en la API del BCRA -> nombre corto (series diarias)
+BCRA = {
+    5: "dolar_mayorista",   # Tipo de cambio mayorista de referencia, Com. A3500 ($ por US$)
+    1: "reservas",          # Reservas internacionales (millones de US$)
+}
 
 SESION = requests.Session()
 SESION.headers["User-Agent"] = "pipeline-economia-argentina (github.com/seba88arg)"
@@ -65,13 +68,13 @@ def series_datos_gob() -> pd.DataFrame:
     return largo
 
 
-def reservas_bcra() -> pd.DataFrame:
+def serie_bcra(id_variable: int, nombre: str) -> pd.DataFrame:
     hoy = dt.date.today()
     partes, desde = [], dt.date.fromisoformat(DESDE)
     while desde <= hoy:  # la API devuelve como máximo un año por pedido
         hasta = min(desde.replace(year=desde.year + 1) - dt.timedelta(days=1), hoy)
         r = pedir(
-            f"https://api.bcra.gob.ar/estadisticas/v4.0/monetarias/{BCRA_RESERVAS}",
+            f"https://api.bcra.gob.ar/estadisticas/v4.0/monetarias/{id_variable}",
             params={"desde": desde.isoformat(), "hasta": hasta.isoformat(), "limit": 3000},
         )
         resultados = r.json()["results"]
@@ -79,22 +82,26 @@ def reservas_bcra() -> pd.DataFrame:
         partes.append(pd.DataFrame(detalle))
         desde = hasta + dt.timedelta(days=1)
     df = pd.concat(partes, ignore_index=True)
-    df = df.rename(columns={"valor": "valor", "fecha": "fecha"})[["fecha", "valor"]]
+    df = df[["fecha", "valor"]].drop_duplicates("fecha")
     df["fecha"] = pd.to_datetime(df["fecha"]).dt.date
-    df.insert(0, "serie", "reservas")
+    df.insert(0, "serie", nombre)
     return df
 
 
 def main() -> None:
     extraido = dt.datetime.now(dt.timezone.utc)
-    tablas = {"series_datos_gob": series_datos_gob(), "reservas_bcra": reservas_bcra()}
+    tablas = {
+        "series_datos_gob": series_datos_gob(),
+        "series_bcra": pd.concat([serie_bcra(i, n) for i, n in BCRA.items()], ignore_index=True),
+    }
     con = duckdb.connect(DB)
     con.execute("create schema if not exists raw")
     for nombre, df in tablas.items():
         df["extraido_en"] = extraido
         con.register("df", df)
         con.execute(f"create or replace table raw.{nombre} as select * from df")
-        print(f"raw.{nombre}: {len(df):,} filas · {df['fecha'].min()} → {df['fecha'].max()}")
+        for serie, g in df.groupby("serie"):
+            print(f"raw.{nombre} · {serie}: {len(g):,} filas · {g['fecha'].min()} → {g['fecha'].max()}")
     con.close()
 
 
